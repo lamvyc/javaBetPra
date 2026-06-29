@@ -2,7 +2,9 @@ import axios from 'axios'
 import router from './router'
 
 const request = axios.create({
-  baseURL: 'http://localhost:8080',
+  // 用代理时 baseURL 填空字符串或 /，请求会发到当前域（localhost:5173），然后 Vite proxy 转发到 8080
+  // 这样就不存在跨域问题（浏览器认为请求发给自己）
+  baseURL: '',
   timeout: 10000
 })
 

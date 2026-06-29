@@ -1,11 +1,12 @@
 package com.admin.backend.controller;
 
-import com.admin.backend.mapper.SysUserMapper;
+import com.admin.backend.common.Result;
 import com.admin.backend.entity.SysUser;
+import com.admin.backend.mapper.SysUserMapper;
 import com.admin.backend.service.ApprovalService;
-import com.admin.backend.util.JwtUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -18,68 +19,54 @@ public class ApprovalController {
     private ApprovalService approvalService;
 
     @Autowired
-    private JwtUtil jwtUtil;
-
-    @Autowired
     private SysUserMapper userMapper;
 
-    // 从 token 解析出当前用户对象
-    private SysUser getCurrentUser(String authHeader) {
-        String token = authHeader.substring(7);
-        String username = jwtUtil.getUsernameFromToken(token);
+    // 从 Spring Security 上下文里取当前用户（JwtAuthFilter 已经解析 token 放进去了）
+    private SysUser getCurrentUser() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
         LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(SysUser::getUsername, username);
         return userMapper.selectOne(wrapper);
     }
 
-    // POST /api/approvals  发起申请
     @PostMapping
-    public Map<String, Object> submit(@RequestHeader("Authorization") String authHeader,
-                                      @RequestBody Map<String, String> body) {
-        SysUser user = getCurrentUser(authHeader);
+    public Result<Void> submit(@RequestBody Map<String, String> body) {
+        SysUser user = getCurrentUser();
         approvalService.submit(user.getId(), body.get("title"), body.get("content"));
-        return Map.of("message", "申请提交成功");
+        return Result.ok("申请提交成功");
     }
 
-    // GET /api/approvals/my  我的申请
     @GetMapping("/my")
-    public Object listMine(@RequestHeader("Authorization") String authHeader,
-                           @RequestParam(defaultValue = "1") int pageNum,
-                           @RequestParam(defaultValue = "10") int pageSize) {
-        SysUser user = getCurrentUser(authHeader);
-        return approvalService.listMine(pageNum, pageSize, user.getId());
+    public Result<Object> listMine(@RequestParam(defaultValue = "1") int pageNum,
+                                   @RequestParam(defaultValue = "10") int pageSize) {
+        SysUser user = getCurrentUser();
+        return Result.ok(approvalService.listMine(pageNum, pageSize, user.getId()));
     }
 
-    // GET /api/approvals/{id}/logs  审批历史
     @GetMapping("/{id}/logs")
-    public Object logs(@PathVariable Long id) {
-        return approvalService.listLogs(id);
+    public Result<Object> logs(@PathVariable Long id) {
+        return Result.ok(approvalService.listLogs(id));
     }
 
-    // GET /api/approvals  所有申请（管理员）
     @GetMapping
-    public Object listAll(@RequestParam(defaultValue = "1") int pageNum,
-                          @RequestParam(defaultValue = "10") int pageSize,
-                          @RequestParam(required = false) Integer status) {
-        return approvalService.listAll(pageNum, pageSize, status);
+    public Result<Object> listAll(@RequestParam(defaultValue = "1") int pageNum,
+                                  @RequestParam(defaultValue = "10") int pageSize,
+                                  @RequestParam(required = false) Integer status) {
+        return Result.ok(approvalService.listAll(pageNum, pageSize, status));
     }
 
-    // PUT /api/approvals/{id}/approve  审批通过
     @PutMapping("/{id}/approve")
-    public Map<String, Object> approve(@PathVariable Long id,
-                                       @RequestHeader("Authorization") String authHeader) {
-        SysUser user = getCurrentUser(authHeader);
+    public Result<Void> approve(@PathVariable Long id) {
+        SysUser user = getCurrentUser();
         approvalService.approve(id, user.getId());
-        return Map.of("message", "审批通过");
+        return Result.ok("审批通过");
     }
 
-    // PUT /api/approvals/{id}/reject  打回
     @PutMapping("/{id}/reject")
-    public Map<String, Object> reject(@PathVariable Long id,
-                                      @RequestHeader("Authorization") String authHeader,
-                                      @RequestBody Map<String, String> body) {
-        SysUser user = getCurrentUser(authHeader);
+    public Result<Void> reject(@PathVariable Long id,
+                               @RequestBody Map<String, String> body) {
+        SysUser user = getCurrentUser();
         approvalService.reject(id, user.getId(), body.get("comment"));
-        return Map.of("message", "已打回");
+        return Result.ok("已打回");
     }
 }

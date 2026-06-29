@@ -2,6 +2,7 @@ package com.admin.backend.service;
 
 import com.admin.backend.dto.LoginDTO;
 import com.admin.backend.dto.RegisterDTO;
+import com.admin.backend.dto.ChangePasswordDTO;
 import com.admin.backend.entity.SysUser;
 import com.admin.backend.mapper.SysUserMapper;
 import com.admin.backend.util.JwtUtil;
@@ -62,5 +63,21 @@ public class AuthService {
 
         // 登录成功，生成 JWT token 返回给前端
         return jwtUtil.generateToken(user.getUsername());
+    }
+
+    // 修改密码：需要验证旧密码，再更新为新密码（BCrypt 加密存储）
+    public void changePassword(String username, ChangePasswordDTO dto) {
+        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(SysUser::getUsername, username);
+        SysUser user = userMapper.selectOne(wrapper);
+
+        if (!passwordEncoder.matches(dto.getOldPassword(), user.getPassword())) {
+            throw new RuntimeException("旧密码不正确");
+        }
+
+        SysUser update = new SysUser();
+        update.setId(user.getId());
+        update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        userMapper.updateById(update);
     }
 }

@@ -15,6 +15,12 @@ spring:
       port: 6379
       # password:   # Redis 有密码时打开这行
 
+  # Spring Cache 配置：让 @Cacheable 序列化为 JSON（默认是 JDK 序列化，不可读）
+  cache:
+    type: redis
+    redis:
+      time-to-live: 300000  # 缓存过期时间，单位毫秒，这里是 5 分钟
+
 # MyBatis-Plus 配置
 mybatis-plus:
   mapper-locations: classpath:/mapper/*.xml   # XML 文件放在 resources/mapper/ 目录下

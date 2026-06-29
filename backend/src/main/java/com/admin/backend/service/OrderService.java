@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -30,40 +31,55 @@ public class OrderService {
     @Autowired
     private ProductMapper productMapper;
 
-    // @Transactional：下单是多步操作（插订单+插订单明细），必须全部成功或全部回滚
     @Transactional
     public void createOrder(Long userId, List<Map<String, Object>> items) {
-        BigDecimal total = BigDecimal.ZERO;
+        if (items == null || items.isEmpty()) {
+            throw new RuntimeException("订单商品不能为空");
+        }
 
-        // 先算总金额，同时收集订单明细
+        BigDecimal total = BigDecimal.ZERO;
+        List<OrderItem> orderItems = new ArrayList<>();
+
+        // 遍历一次：校验 + 查商品 + 计算总价 + 组装明细
         for (Map<String, Object> item : items) {
             Long productId = Long.valueOf(item.get("productId").toString());
             int quantity = Integer.parseInt(item.get("quantity").toString());
+
+            // 数量校验
+            if (quantity <= 0) {
+                throw new RuntimeException("商品数量必须大于 0");
+            }
+
             Product product = productMapper.selectById(productId);
-            if (product == null) throw new RuntimeException("商品不存在: " + productId);
+            if (product == null) {
+                throw new RuntimeException("商品不存在: " + productId);
+            }
+            // status: 1=上架, 0=下架。不允许购买下架商品
+            if (product.getStatus() == null || product.getStatus() != 1) {
+                throw new RuntimeException("商品已下架: " + product.getName());
+            }
+
             total = total.add(product.getPrice().multiply(BigDecimal.valueOf(quantity)));
+
+            // 先组装 OrderItem，等订单插入后再设置 orderId
+            OrderItem orderItem = new OrderItem();
+            orderItem.setProductId(productId);
+            orderItem.setQuantity(quantity);
+            orderItem.setUnitPrice(product.getPrice());  // 价格快照
+            orderItems.add(orderItem);
         }
 
-        // 生成订单
+        // 插入订单
         OrderInfo order = new OrderInfo();
-        // 用时间戳生成订单号，确保唯一
         order.setOrderNo("ORD" + DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS").format(LocalDateTime.now()));
         order.setUserId(userId);
         order.setTotalAmount(total);
         order.setStatus(0);
         orderInfoMapper.insert(order);
 
-        // 插入订单明细（记录每个商品当时的价格）
-        for (Map<String, Object> item : items) {
-            Long productId = Long.valueOf(item.get("productId").toString());
-            int quantity = Integer.parseInt(item.get("quantity").toString());
-            Product product = productMapper.selectById(productId);
-
-            OrderItem orderItem = new OrderItem();
+        // 插入明细（此时 order.getId() 已经有值了，MyBatis-Plus 自动回填主键）
+        for (OrderItem orderItem : orderItems) {
             orderItem.setOrderId(order.getId());
-            orderItem.setProductId(productId);
-            orderItem.setQuantity(quantity);
-            orderItem.setUnitPrice(product.getPrice());  // 价格快照
             orderItemMapper.insert(orderItem);
         }
     }
