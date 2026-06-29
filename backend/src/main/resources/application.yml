@@ -1,0 +1,28 @@
+server:
+  port: 8080  # 后端启动端口，浏览器访问 http://localhost:8080
+
+spring:
+  datasource:
+    # 数据库连接地址，格式：jdbc:mysql://主机:端口/数据库名
+    url: jdbc:mysql://localhost:3306/admin_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root1234
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      # password:   # Redis 有密码时打开这行
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  mapper-locations: classpath:/mapper/*.xml   # XML 文件放在 resources/mapper/ 目录下
+  configuration:
+    map-underscore-to-camel-case: true  # 数据库 created_at → Java createdAt，自动转换
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl  # 开发时打印 SQL，方便排查问题
+
+# 自定义 JWT 配置（在代码里通过 @Value 读取）
+jwt:
+  secret: your-secret-key-must-be-at-least-256-bits-long-replace-this  # 签名密钥，上线前必须换掉
+  expiration: 86400000  # token 有效期，单位毫秒，这里是 24 小时
